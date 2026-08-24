@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Historic Assets - Condition Registry{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 800;">Historic Asset Registry</h1>
+    <p style="color: var(--text-secondary); font-size: 0.95rem;">Monitor, filter, and track physical conditions across historic structures.</p>
+  </div>
+  <a href="{% url 'asset_create' %}" class="btn btn-primary">+ Add Historic Asset</a>
+</div>
+
+<!-- Search & Filter Form -->
+<div class="card" style="padding: 1rem; margin-bottom: 1.5rem;">
+  <form method="get" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+    <div style="flex: 2; min-width: 240px;">
+      <label class="form-label" for="search-query-input">Search Query</label>
+      <div id="search-query-input">{{ search_form.query }}</div>
+    </div>
+    <div style="flex: 1; min-width: 160px;">
+      <label class="form-label" for="asset-type-select">Asset Type</label>
+      <div id="asset-type-select">{{ search_form.asset_type }}</div>
+    </div>
+    <div style="flex: 1; min-width: 160px;">
+      <label class="form-label" for="condition-select">Condition State</label>
+      <div id="condition-select">{{ search_form.condition }}</div>
+    </div>
+    <button type="submit" class="btn btn-secondary">Filter Assets</button>
+    <a href="{% url 'asset_list' %}" class="btn btn-secondary" style="padding: 0.6rem 0.9rem;">Reset</a>
+  </form>
+</div>
+
+<!-- Assets Grid -->
+{% if assets %}
+<div class="grid-3">
+  {% for asset in assets %}
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      {% if asset.reference_image %}
+      <div style="height: 160px; overflow: hidden; border-radius: var(--radius-md); margin-bottom: 1rem;">
+        <img src="{{ asset.reference_image.url }}" alt="{{ asset.name }}" style="width: 100%; height: 100%; object-fit: cover;">
+      </div>
+      {% else %}
+      <div style="height: 160px; background: var(--bg-surface-elevated); border-radius: var(--radius-md); margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 2.5rem;">
+        🏛️
+      </div>
+      {% endif %}
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+        <h3 style="font-size: 1.15rem; font-weight: 700;">
+          <a href="{% url 'asset_detail' asset.pk %}">{{ asset.name }}</a>
+        </h3>
+        <span class="badge badge-{{ asset.current_condition_category|lower }}">
+          {{ asset.current_condition_category }}
+        </span>
+      </div>
+
+      <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+        <span>📍 {{ asset.location }}</span> &bull; <span>📅 {{ asset.historical_period }}</span>
+      </div>
+
+      <p class="truncate-3-lines" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+        {{ asset.description }}
+      </p>
+    </div>
+
+    <div style="border-top: 1px solid var(--border-color); padding-top: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.8rem; color: var(--text-muted);">
+        {% if asset.latest_inspection %}
+        Score: <strong style="color: var(--text-primary);">{{ asset.current_condition_score }}</strong>/100
+        {% else %}
+        No inspections
+        {% endif %}
+      </span>
+      <div style="display: flex; gap: 0.5rem;">
+        <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary btn-sm">View &rarr;</a>
+        <a href="{% url 'inspection_create' asset.pk %}" class="btn btn-primary btn-sm">Inspect</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 3rem;">
+  <p style="color: var(--text-muted); font-size: 1.1rem; margin-bottom: 1rem;">No historic assets match your search criteria.</p>
+  <a href="{% url 'asset_create' %}" class="btn btn-primary">+ Create First Historic Asset</a>
+</div>
+{% endif %}
+{% endblock %}

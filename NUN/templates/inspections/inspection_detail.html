@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+
+{% block title %}Inspection Report - {{ inspection.asset.name }} ({{ inspection.inspection_date|date:"Y-m-d" }}){% endblock %}
+
+{% block content %}
+<!-- Top Header Bar -->
+<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">
+      Condition Assessment Report #{{ inspection.pk }}
+    </div>
+    <h1 style="font-size: 1.8rem; font-weight: 800;">
+      <a href="{% url 'asset_detail' inspection.asset.pk %}" style="color: var(--text-primary);">{{ inspection.asset.name }}</a>
+    </h1>
+    <p style="color: var(--text-secondary); font-size: 0.9rem;">
+      📅 Inspection Date: <strong>{{ inspection.inspection_date|date:"Y-m-d H:i" }}</strong> &bull; 👤 Inspector: <strong>{{ inspection.inspector.username }}</strong>
+    </p>
+  </div>
+
+  <div style="display: flex; gap: 0.75rem;">
+    {% if previous_inspection %}
+    <a href="{% url 'inspection_compare' previous_inspection.pk inspection.pk %}" class="btn btn-primary">🔄 Compare with Previous Inspection</a>
+    {% endif %}
+    <a href="{% url 'asset_detail' inspection.asset.pk %}" class="btn btn-secondary">&larr; Back to Asset</a>
+  </div>
+</div>
+
+<!-- Historical Comparison Alert Banner -->
+{% if comparison %}
+<div class="card {% if comparison.is_deterioration %}border-cat-poor{% else %}border-cat-excellent{% endif %}" style="background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(51, 65, 85, 0.9)); margin-bottom: 1.5rem;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h3 class="{% if comparison.is_deterioration %}text-cat-poor{% else %}text-cat-excellent{% endif %}" style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem;">
+        {% if comparison.is_deterioration %}⚠️ Historical Condition Deterioration Detected{% else %}📈 Historical Condition Comparison{% endif %}
+      </h3>
+      <p style="font-size: 0.9rem; color: var(--text-secondary);">
+        {{ comparison.summary }}
+      </p>
+    </div>
+    <a href="{% url 'inspection_compare' previous_inspection.pk inspection.pk %}" class="btn btn-secondary btn-sm">Full Compare &rarr;</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- Score Overview Banner -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="grid-3" style="align-items: center;">
+    <div style="display: flex; align-items: center; gap: 1.25rem;">
+      <div class="score-circle cat-{{ inspection.condition_category }}" style="width: 100px; height: 100px; font-size: 2.2rem;">
+        {{ inspection.overall_condition_score }}
+      </div>
+      <div>
+        <span class="badge badge-{{ inspection.condition_category|lower }}" style="font-size: 0.9rem;">
+          {{ inspection.condition_category }} Condition
+        </span>
+        <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.35rem;">
+          Score: <strong>{{ inspection.overall_condition_score }}</strong> / 100
+        </div>
+      </div>
+    </div>
+
+    <div style="grid-column: span 2; background: var(--bg-surface-elevated); padding: 1rem 1.25rem; border-radius: var(--radius-md);">
+      <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.4rem;">Scoring Factors & Diagnosis Summary</h4>
+      <p style="font-size: 0.9rem; color: var(--text-secondary);">
+        Analysis identified <strong>{{ symptoms.count }} deterioration symptoms</strong> requiring conservation attention.
+        Overall score derived from symptom severity weights (Critical: -25, High: -15, Moderate: -8, Low: -3).
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Image Analysis & Symptoms Breakdown Grid -->
+<div class="grid-2" style="margin-bottom: 1.5rem;">
+  <!-- Uploaded Inspection Photo with Bounding Overlay -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📷 Inspection Photo & Region Analysis</h3>
+    </div>
+    <div style="position: relative; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+      <img src="{{ inspection.image.url }}" alt="Inspection Photo" style="width: 100%; height: auto; display: block;">
+      
+      <!-- Bounding Box Overlays -->
+      {% for sym in symptoms %}
+      {% if sym.bounding_box %}
+      <div class="symptom-box box-border-{{ sym.severity }}" data-x="{{ sym.bounding_box.x }}" data-y="{{ sym.bounding_box.y }}" data-w="{{ sym.bounding_box.width }}" data-h="{{ sym.bounding_box.height }}" style="position: absolute; background: rgba(0,0,0,0.15); pointer-events: none; border-radius: 4px;">
+        <span style="position: absolute; top: -20px; left: 0; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 3px; white-space: nowrap;">
+          {{ sym.get_symptom_type_display }} ({{ sym.severity }})
+        </span>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Inspector Observations -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📝 Field Observations & Context</h3>
+    </div>
+    <div style="margin-bottom: 1.25rem;">
+      <h4 style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">On-Site Observations</h4>
+      <p style="font-size: 0.95rem; color: var(--text-secondary); white-space: pre-line;">{% if inspection.observations %}{{ inspection.observations }}{% else %}No specific inspector observations noted.{% endif %}</p>
+    </div>
+
+    {% if inspection.additional_notes %}
+    <div>
+      <h4 style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">Environmental & Equipment Notes</h4>
+      <p style="font-size: 0.9rem; color: var(--text-secondary); white-space: pre-line;">{{ inspection.additional_notes }}</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Detected Symptoms Detailed Table -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <h3 class="card-title">Detected Deterioration Symptoms ({{ symptoms.count }})</h3>
+  </div>
+
+  {% if symptoms %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Symptom Type</th>
+          <th>Severity</th>
+          <th>Confidence</th>
+          <th>Physical Diagnosis & Impact Explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sym in symptoms %}
+        <tr>
+          <td><strong>{{ sym.get_symptom_type_display }}</strong></td>
+          <td><span class="badge sev-{{ sym.severity }}">{{ sym.severity }}</span></td>
+          <td><span style="font-weight: 600;">{% widthratio sym.confidence_score 1 100 %}%</span></td>
+          <td style="color: var(--text-secondary); font-size: 0.88rem;">{{ sym.explanation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); padding: 1.5rem; text-align: center;">No physical deterioration symptoms detected. Structure is in optimal condition.</p>
+  {% endif %}
+</div>
+
+<!-- Recommended Conservation Actions -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">🛠️ Preservation & Conservation Recommendations ({{ recommendations.count }})</h3>
+  </div>
+
+  {% if recommendations %}
+  <div style="display: flex; flex-direction: column; gap: 1rem;">
+    {% for rec in recommendations %}
+    <div class="rec-border-{{ rec.priority }}" style="background: var(--bg-surface-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+        <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-primary);">{{ rec.action_title }}</h4>
+        <span class="badge sev-{% if rec.priority == 'Urgent' %}Critical{% elif rec.priority == 'High' %}High{% elif rec.priority == 'Medium' %}Moderate{% else %}Low{% endif %}">
+          Priority: {{ rec.priority }}
+        </span>
+      </div>
+      <p style="font-size: 0.9rem; color: var(--text-secondary);">{{ rec.description }}</p>
+      {% if rec.target_symptom %}
+      <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.5rem;">
+        Targeted Symptom: <strong>{{ rec.target_symptom.get_symptom_type_display }}</strong>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); padding: 1.5rem; text-align: center;">No immediate conservation actions required.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const boxes = document.querySelectorAll('.symptom-box');
+    boxes.forEach(box => {
+      const x = box.getAttribute('data-x');
+      const y = box.getAttribute('data-y');
+      const w = box.getAttribute('data-w');
+      const h = box.getAttribute('data-h');
+      if (x && y && w && h) {
+        box.style.left = x + '%';
+        box.style.top = y + '%';
+        box.style.width = w + '%';
+        box.style.height = h + '%';
+      }
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Historic Asset Condition Analysis System{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+  <div>
+    <h1 style="font-size: 1.8rem; font-weight: 800;">Preservation Operations Dashboard</h1>
+    <p style="color: var(--text-secondary); font-size: 0.95rem;">Real-time condition analytics, asset monitoring, and deterioration alerts.</p>
+  </div>
+  <a href="{% url 'asset_create' %}" class="btn btn-primary">+ Add Historic Asset</a>
+</div>
+
+<!-- KPI Cards Grid -->
+<div class="grid-4" style="margin-bottom: 2rem;">
+  <div class="kpi-card">
+    <span class="kpi-label">Total Historic Assets</span>
+    <span class="kpi-value">{{ total_assets }}</span>
+    <span class="kpi-sub">Monitored structures</span>
+  </div>
+
+  <div class="kpi-card">
+    <span class="kpi-label">Total Inspections</span>
+    <span class="kpi-value">{{ total_inspections }}</span>
+    <span class="kpi-sub">Immutable records</span>
+  </div>
+
+  <div class="kpi-card {% if critical_count > 0 %}kpi-critical{% endif %}">
+    <span class="kpi-label">Critical Assets</span>
+    <span class="kpi-value">{{ critical_count }}</span>
+    <span class="kpi-sub">Requires immediate action</span>
+  </div>
+
+  <div class="kpi-card">
+    <span class="kpi-label">Average Condition Score</span>
+    <span class="kpi-value">{% if average_score %}{{ average_score }}{% else %}N/A{% endif %}</span>
+    <span class="kpi-sub">Scale 0 (Critical) - 100 (Excellent)</span>
+  </div>
+</div>
+
+<!-- Main Dashboard Grid -->
+<div class="grid-2" style="margin-bottom: 2rem;">
+  <!-- Condition Distribution Chart Card -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Condition Score Distribution</h3>
+    </div>
+    <div style="height: 260px; position: relative;">
+      <canvas id="conditionDistChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Deterioration Alerts & Attention Required -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">⚠️ Deterioration & Priority Alerts</h3>
+    </div>
+    
+    {% if recently_deteriorating %}
+    <h4 style="font-size: 0.9rem; color: var(--cat-poor); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">Recent Score Drops</h4>
+    <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem;">
+      {% for item in recently_deteriorating %}
+      <div style="background: rgba(249, 115, 22, 0.1); border: 1px solid var(--cat-poor); border-radius: var(--radius-md); padding: 0.75rem; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <a href="{% url 'asset_detail' item.asset.pk %}" style="font-weight: 700; color: var(--text-primary);">{{ item.asset.name }}</a>
+          <div style="font-size: 0.8rem; color: var(--text-secondary);">
+            Score dropped from {{ item.prev.overall_condition_score }} to {{ item.latest.overall_condition_score }}
+          </div>
+        </div>
+        <span class="badge badge-poor">-{{ item.drop }} Pts</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <h4 style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">Action Needed Breakdown</h4>
+    <div style="display: flex; gap: 1rem;">
+      <div style="flex: 1; background: var(--bg-surface-elevated); padding: 1rem; border-radius: var(--radius-md); text-align: center;">
+        <span style="display: block; font-size: 1.5rem; font-weight: 800; color: var(--cat-critical);">{{ critical_count }}</span>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Critical (0-30)</span>
+      </div>
+      <div style="flex: 1; background: var(--bg-surface-elevated); padding: 1rem; border-radius: var(--radius-md); text-align: center;">
+        <span style="display: block; font-size: 1.5rem; font-weight: 800; color: var(--cat-poor);">{{ attention_count }}</span>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Poor & Critical</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recently Inspected Assets Table -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Recent Inspection Log</h3>
+    <a href="{% url 'asset_list' %}" class="btn btn-secondary btn-sm">View All Assets &rarr;</a>
+  </div>
+
+  {% if recently_inspected %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Asset Name</th>
+          <th>Type</th>
+          <th>Inspection Date</th>
+          <th>Condition Score</th>
+          <th>Category</th>
+          <th>Inspector</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for insp in recently_inspected %}
+        <tr>
+          <td>
+            <a href="{% url 'asset_detail' insp.asset.pk %}" style="font-weight: 600;">{{ insp.asset.name }}</a>
+          </td>
+          <td>{{ insp.asset.get_asset_type_display }}</td>
+          <td>{{ insp.inspection_date|date:"Y-m-d H:i" }}</td>
+          <td>
+            <span style="font-weight: 700;">{{ insp.overall_condition_score }}</span> / 100
+          </td>
+          <td>
+            <span class="badge badge-{{ insp.condition_category|lower }}">{{ insp.condition_category }}</span>
+          </td>
+          <td>{{ insp.inspector.username }}</td>
+          <td>
+            <a href="{% url 'inspection_detail' insp.pk %}" class="btn btn-secondary btn-sm">Report &rarr;</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 2rem;">
+    No inspections performed yet. Select an asset and start your first condition inspection!
+  </p>
+  {% endif %}
+</div>
+
+{{ condition_counts|json_script:"condition-counts-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const countsEl = document.getElementById('condition-counts-data');
+    const ctx = document.getElementById('conditionDistChart');
+
+    if (countsEl && ctx) {
+      const counts = JSON.parse(countsEl.textContent);
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Critical', 'Poor', 'Moderate', 'Good', 'Excellent', 'Uninspected'],
+          datasets: [{
+            data: [
+              counts.Critical || 0,
+              counts.Poor || 0,
+              counts.Moderate || 0,
+              counts.Good || 0,
+              counts.Excellent || 0,
+              counts.Uninspected || 0
+            ],
+            backgroundColor: [
+              '#ef4444',
+              '#f97316',
+              '#f59e0b',
+              '#3b82f6',
+              '#10b981',
+              '#64748b'
+            ],
+            borderWidth: 2,
+            borderColor: '#1e293b'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { color: '#94a3b8', font: { family: 'system-ui' } }
+            }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

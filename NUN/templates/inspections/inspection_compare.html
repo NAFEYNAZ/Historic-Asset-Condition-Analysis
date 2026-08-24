@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}Inspection Comparison - {{ asset.name }}{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">
+      Historical Deterioration Analysis & Comparison
+    </div>
+    <h1 style="font-size: 1.8rem; font-weight: 800;">
+      <a href="{% url 'asset_detail' asset.pk %}" style="color: var(--text-primary);">{{ asset.name }}</a>
+    </h1>
+    <p style="color: var(--text-secondary); font-size: 0.9rem;">
+      Comparing Inspection #{{ old_inspection.pk }} ({{ old_inspection.inspection_date|date:"Y-m-d" }}) with Inspection #{{ new_inspection.pk }} ({{ new_inspection.inspection_date|date:"Y-m-d" }})
+    </p>
+  </div>
+
+  <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary">&larr; Back to Asset</a>
+</div>
+
+<!-- Comparison Metric Delta Banner -->
+<div class="card {% if comparison.is_deterioration %}border-cat-poor{% else %}border-cat-excellent{% endif %}" style="background: linear-gradient(145deg, var(--bg-surface), var(--bg-surface-elevated)); margin-bottom: 1.5rem;">
+  <h3 class="{% if comparison.is_deterioration %}text-cat-poor{% else %}text-cat-excellent{% endif %}" style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem;">
+    {% if comparison.is_deterioration %}🔻 Active Deterioration Summary{% else %}📈 Condition Stability Summary{% endif %}
+  </h3>
+  <p style="font-size: 1rem; color: var(--text-primary); margin-bottom: 1rem;">
+    {{ comparison.summary }}
+  </p>
+
+  <div class="grid-4">
+    <div style="background: var(--bg-primary); padding: 0.85rem; border-radius: var(--radius-md); text-align: center;">
+      <span style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Earlier Score</span>
+      <span style="display: block; font-size: 1.5rem; font-weight: 800; color: var(--text-primary);">{{ comparison.score_old }}</span>
+    </div>
+    <div style="background: var(--bg-primary); padding: 0.85rem; border-radius: var(--radius-md); text-align: center;">
+      <span style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Current Score</span>
+      <span style="display: block; font-size: 1.5rem; font-weight: 800; color: var(--text-primary);">{{ comparison.score_new }}</span>
+    </div>
+    <div style="background: var(--bg-primary); padding: 0.85rem; border-radius: var(--radius-md); text-align: center;">
+      <span style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Score Delta</span>
+      <span class="{% if comparison.score_delta < 0 %}text-cat-critical{% elif comparison.score_delta > 0 %}text-cat-excellent{% else %}text-primary-color{% endif %}" style="display: block; font-size: 1.5rem; font-weight: 800;">
+        {% if comparison.score_delta > 0 %}+{% endif %}{{ comparison.score_delta }}
+      </span>
+    </div>
+    <div style="background: var(--bg-primary); padding: 0.85rem; border-radius: var(--radius-md); text-align: center;">
+      <span style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Deterioration Rate</span>
+      <span class="{% if comparison.is_deterioration %}text-cat-poor{% else %}text-cat-excellent{% endif %}" style="display: block; font-size: 1.5rem; font-weight: 800;">
+        {{ comparison.percentage_deterioration }}%
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Side-by-Side Photo & Score Comparison Grid -->
+<div class="grid-2" style="margin-bottom: 1.5rem;">
+  <!-- Earlier Inspection -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Earlier Inspection</h3>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">{{ old_inspection.inspection_date|date:"Y-m-d H:i" }}</span>
+      </div>
+      <span class="badge badge-{{ old_inspection.condition_category|lower }}">{{ old_inspection.condition_category }} ({{ old_inspection.overall_condition_score }})</span>
+    </div>
+    <div style="height: 220px; overflow: hidden; border-radius: var(--radius-md); margin-bottom: 1rem;">
+      <img src="{{ old_inspection.image.url }}" alt="Earlier Inspection Photo" style="width: 100%; height: 100%; object-fit: cover;">
+    </div>
+    <a href="{% url 'inspection_detail' old_inspection.pk %}" class="btn btn-secondary btn-sm" style="width: 100%;">View Full Report #{{ old_inspection.pk }} &rarr;</a>
+  </div>
+
+  <!-- Current Inspection -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Current Inspection</h3>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">{{ new_inspection.inspection_date|date:"Y-m-d H:i" }}</span>
+      </div>
+      <span class="badge badge-{{ new_inspection.condition_category|lower }}">{{ new_inspection.condition_category }} ({{ new_inspection.overall_condition_score }})</span>
+    </div>
+    <div style="height: 220px; overflow: hidden; border-radius: var(--radius-md); margin-bottom: 1rem;">
+      <img src="{{ new_inspection.image.url }}" alt="Current Inspection Photo" style="width: 100%; height: 100%; object-fit: cover;">
+    </div>
+    <a href="{% url 'inspection_detail' new_inspection.pk %}" class="btn btn-secondary btn-sm" style="width: 100%;">View Full Report #{{ new_inspection.pk }} &rarr;</a>
+  </div>
+</div>
+
+<!-- Newly Detected Symptoms -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <h3 class="card-title" style="color: var(--cat-poor);">🚨 Newly Detected Symptoms ({{ comparison.newly_detected|length }})</h3>
+  </div>
+  {% if comparison.newly_detected %}
+  <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+    {% for sym in comparison.newly_detected %}
+    <div style="background: rgba(249, 115, 22, 0.1); border: 1px solid var(--cat-poor); border-radius: var(--radius-md); padding: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <strong style="color: var(--text-primary);">{{ sym.get_symptom_type_display }}</strong>
+        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.2rem;">{{ sym.explanation }}</div>
+      </div>
+      <span class="badge sev-{{ sym.severity }}">{{ sym.severity }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); font-size: 0.9rem;">No new symptom types detected in the current inspection.</p>
+  {% endif %}
+</div>
+
+<!-- Persistent Symptoms Severity Shift -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <h3 class="card-title">Persistent Symptoms & Severity Progression</h3>
+  </div>
+  {% if comparison.persistent %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Symptom</th>
+          <th>Earlier Severity</th>
+          <th>Current Severity</th>
+          <th>Shift Trend</th>
+          <th>Diagnosis Update</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in comparison.persistent %}
+        <tr>
+          <td><strong>{{ item.symptom_type }}</strong></td>
+          <td><span class="badge sev-{{ item.old_severity }}">{{ item.old_severity }}</span></td>
+          <td><span class="badge sev-{{ item.new_severity }}">{{ item.new_severity }}</span></td>
+          <td>
+            {% if item.trend == 'Worsened' %}
+            <span class="badge badge-critical">Worsened 🔺</span>
+            {% elif item.trend == 'Improved' %}
+            <span class="badge badge-excellent">Improved 🟢</span>
+            {% else %}
+            <span class="badge badge-uninspected">Unchanged ➖</span>
+            {% endif %}
+          </td>
+          <td style="font-size: 0.85rem; color: var(--text-secondary);">{{ item.explanation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); font-size: 0.9rem;">No overlapping symptoms between inspections.</p>
+  {% endif %}
+</div>
+
+<!-- Resolved Symptoms -->
+{% if comparison.resolved %}
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title" style="color: var(--cat-excellent);">✅ Resolved / Remediated Symptoms ({{ comparison.resolved|length }})</h3>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+    {% for sym in comparison.resolved %}
+    <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid var(--cat-excellent); border-radius: var(--radius-md); padding: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <strong style="color: var(--text-primary);">{{ sym.get_symptom_type_display }}</strong>
+        <div style="font-size: 0.85rem; color: var(--text-secondary);">Remediated or no longer detected in current inspection.</div>
+      </div>
+      <span class="badge badge-excellent">Resolved</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

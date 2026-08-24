@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}New Condition Inspection - {{ asset.name }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 1rem auto;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">🔍 Conduct Physical Condition Inspection</h2>
+        <span style="font-size: 0.9rem; color: var(--text-secondary);">Asset: <strong>{{ asset.name }}</strong> ({{ asset.location }})</span>
+      </div>
+      <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary btn-sm">Cancel</a>
+    </div>
+
+    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+      Upload a high-resolution inspection image of the target structure section. The automated condition analysis engine will detect physical deterioration symptoms, calculate the overall condition score, and generate preservation recommendations.
+    </p>
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label class="form-label">Upload Inspection Image *</label>
+        <div class="dropzone" onclick="document.getElementById('inspection-image-input').click();">
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📸</div>
+          <p style="font-weight: 600; color: var(--text-primary);">Click or drag & drop inspection photo here</p>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">Supports high-resolution JPG, PNG, WEBP formats</p>
+          <div style="margin-top: 1rem;">
+            {{ form.image }}
+          </div>
+        </div>
+        {% if form.image.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem; margin-top: 0.25rem;">{{ form.image.errors }}</div>{% endif %}
+      </div>
+
+      <!-- Preview Image Container -->
+      <div id="image-preview-container" style="display: none; margin-bottom: 1.5rem; text-align: center;">
+        <label class="form-label">Image Selected for Condition Analysis:</label>
+        <img id="image-preview" src="#" alt="Inspection Preview" style="max-height: 280px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Inspector On-Site Observations</label>
+        {{ form.observations }}
+        {% if form.observations.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.observations.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Environmental & Context Notes</label>
+        {{ form.additional_notes }}
+        {% if form.additional_notes.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.additional_notes.errors }}</div>{% endif %}
+      </div>
+
+      <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1.5rem;">
+        <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.5rem;">⚡ Run Condition Analysis & Generate Report</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

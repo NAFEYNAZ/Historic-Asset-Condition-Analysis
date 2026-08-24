@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ asset.name }} - Historic Asset Detail{% endblock %}
+
+{% block content %}
+<!-- Asset Hero Banner -->
+<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.25rem;">
+      <span class="badge badge-secondary" style="background: var(--bg-surface-elevated); color: var(--brand-primary); font-size: 0.85rem;">{{ asset.get_asset_type_display }}</span>
+      <span class="badge badge-{{ asset.current_condition_category|lower }}">{{ asset.current_condition_category }}</span>
+    </div>
+    <h1 style="font-size: 2rem; font-weight: 800;">{{ asset.name }}</h1>
+    <p style="color: var(--text-secondary); font-size: 0.95rem;">📍 {{ asset.location }} &bull; 🏛️ {{ asset.historical_period }}</p>
+  </div>
+
+  <div style="display: flex; gap: 0.75rem;">
+    <a href="{% url 'inspection_create' asset.pk %}" class="btn btn-primary">🔍 Start New Inspection</a>
+    <a href="{% url 'asset_edit' asset.pk %}" class="btn btn-secondary">✏️ Edit Asset</a>
+    <a href="{% url 'asset_delete' asset.pk %}" class="btn btn-danger btn-sm">Delete</a>
+  </div>
+</div>
+
+<!-- Main Asset Grid -->
+<div class="grid-3" style="margin-bottom: 2rem;">
+  <!-- Column 1: Image & Current Condition Gauge -->
+  <div>
+    <div class="card" style="margin-bottom: 1rem;">
+      {% if asset.reference_image %}
+      <img src="{{ asset.reference_image.url }}" alt="{{ asset.name }}" style="width: 100%; height: 220px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: 1rem;">
+      {% endif %}
+
+      <h3 style="font-size: 0.9rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.75rem;">Current Condition Status</h3>
+      
+      {% if latest_inspection %}
+      <div class="score-gauge">
+        <div class="score-circle cat-{{ asset.current_condition_category }}">
+          {{ asset.current_condition_score }}
+        </div>
+        <div>
+          <div style="font-weight: 700; font-size: 1.1rem;">{{ asset.current_condition_category }}</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted);">
+            Last Inspected: {{ latest_inspection.inspection_date|date:"Y-m-d" }}
+          </div>
+          <a href="{% url 'inspection_detail' latest_inspection.pk %}" style="font-size: 0.85rem; font-weight: 600; display: inline-block; margin-top: 0.35rem;">View Latest Report &rarr;</a>
+        </div>
+      </div>
+      {% else %}
+      <div style="text-align: center; padding: 1.5rem; background: var(--bg-surface-elevated); border-radius: var(--radius-md);">
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">No inspections logged yet.</p>
+        <a href="{% url 'inspection_create' asset.pk %}" class="btn btn-primary btn-sm">Perform First Inspection</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Column 2 & 3: Description, Notes & Condition Score Trend Chart -->
+  <div style="grid-column: span 2;">
+    <div class="card" style="margin-bottom: 1rem;">
+      <h3 class="card-title" style="margin-bottom: 0.75rem;">Historical Overview & Description</h3>
+      <p style="font-size: 0.95rem; color: var(--text-secondary); white-space: pre-line; margin-bottom: 1rem;">
+        {{ asset.description }}
+      </p>
+      {% if asset.additional_notes %}
+      <div style="background: var(--bg-surface-elevated); padding: 0.85rem; border-radius: var(--radius-md); font-size: 0.85rem; border-left: 3px solid var(--brand-primary);">
+        <strong>Notes:</strong> {{ asset.additional_notes }}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Condition Score Timeline Chart -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Condition Score Timeline</h3>
+      </div>
+      {% if trend_scores %}
+      <div style="height: 220px; position: relative;">
+        <canvas id="assetTrendChart"></canvas>
+      </div>
+      {% else %}
+      <p style="color: var(--text-muted); text-align: center; padding: 2rem;">No historical data available to render condition trend.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Inspection History Registry -->
+<div class="card" style="margin-bottom: 2rem;">
+  <div class="card-header">
+    <h3 class="card-title">Inspection Records & Timeline History ({{ inspections.count }})</h3>
+    <a href="{% url 'inspection_create' asset.pk %}" class="btn btn-primary btn-sm">+ Conduct Inspection</a>
+  </div>
+
+  {% if inspections %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Inspection Date</th>
+          <th>Inspector</th>
+          <th>Condition Score</th>
+          <th>Category</th>
+          <th>Symptoms Detected</th>
+          <th>Recommendations</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for insp in inspections %}
+        <tr>
+          <td>
+            <strong>{{ insp.inspection_date|date:"Y-m-d" }}</strong>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ insp.inspection_date|date:"H:i" }}</div>
+          </td>
+          <td>{{ insp.inspector.username }}</td>
+          <td><span style="font-weight: 800; font-size: 1.1rem;">{{ insp.overall_condition_score }}</span> / 100</td>
+          <td><span class="badge badge-{{ insp.condition_category|lower }}">{{ insp.condition_category }}</span></td>
+          <td>{{ insp.symptoms.count }} symptoms</td>
+          <td>{{ insp.recommendations.count }} actions</td>
+          <td>
+            <a href="{% url 'inspection_detail' insp.pk %}" class="btn btn-secondary btn-sm">Report &rarr;</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 2rem;">No inspections recorded for this asset.</p>
+  {% endif %}
+</div>
+
+<!-- Inspection Comparison Utility -->
+{% if inspections.count >= 2 %}
+<div class="card" style="border-color: var(--brand-primary);">
+  <div class="card-header">
+    <h3 class="card-title">🔄 Compare Inspection Reports Side-by-Side</h3>
+  </div>
+  <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem;">Select two historical inspections to analyze score deltas, newly detected symptoms, and severity changes.</p>
+  
+  <form id="compare-form" onsubmit="event.preventDefault(); compareInspections();" style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+    <div style="flex: 1; min-width: 200px;">
+      <label class="form-label" for="insp1-select">Earlier Inspection</label>
+      <select id="insp1-select" class="form-control">
+        {% for insp in inspections %}
+        <option value="{{ insp.pk }}">Inspection #{{ insp.pk }} ({{ insp.inspection_date|date:"Y-m-d" }} - Score: {{ insp.overall_condition_score }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 200px;">
+      <label class="form-label" for="insp2-select">Later Inspection</label>
+      <select id="insp2-select" class="form-control">
+        {% for insp in inspections %}
+        <option value="{{ insp.pk }}" {% if forloop.first %}selected{% endif %}>Inspection #{{ insp.pk }} ({{ insp.inspection_date|date:"Y-m-d" }} - Score: {{ insp.overall_condition_score }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Compare Inspections</button>
+  </form>
+</div>
+{% endif %}
+
+{% if trend_scores %}
+{{ trend_labels|json_script:"trend-labels-data" }}
+{{ trend_scores|json_script:"trend-scores-data" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function compareInspections() {
+    const insp1 = document.getElementById('insp1-select').value;
+    const insp2 = document.getElementById('insp2-select').value;
+    if (insp1 === insp2) {
+      alert("Please select two different inspections to compare.");
+      return;
+    }
+    window.location.href = `/inspections/${insp1}/compare/${insp2}/`;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const labelsEl = document.getElementById('trend-labels-data');
+    const scoresEl = document.getElementById('trend-scores-data');
+    const ctx = document.getElementById('assetTrendChart');
+
+    if (labelsEl && scoresEl && ctx) {
+      const labels = JSON.parse(labelsEl.textContent);
+      const scores = JSON.parse(scoresEl.textContent);
+
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Condition Score',
+            data: scores,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.1)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 6,
+            pointBackgroundColor: '#0284c7'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              min: 0,
+              max: 100,
+              grid: { color: '#334155' },
+              ticks: { color: '#94a3b8' }
+            },
+            x: {
+              grid: { color: '#334155' },
+              ticks: { color: '#94a3b8' }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: '#94a3b8' } }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

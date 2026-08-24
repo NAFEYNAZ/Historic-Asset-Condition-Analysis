@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}Confirm Deletion - {{ asset.name }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 500px; margin: 3rem auto;">
+  <div class="card" style="border-color: var(--cat-critical);">
+    <div class="card-header">
+      <h2 class="card-title" style="color: var(--cat-critical);">⚠️ Confirm Asset Deletion</h2>
+    </div>
+
+    <p style="margin-bottom: 1rem; color: var(--text-primary);">
+      Are you sure you want to delete <strong>"{{ asset.name }}"</strong>?
+    </p>
+
+    <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid var(--cat-critical); border-radius: var(--radius-md); padding: 0.85rem; font-size: 0.85rem; color: #fca5a5; margin-bottom: 1.5rem;">
+      Warning: Deleting this asset will permanently remove all {{ asset.inspections.count }} associated inspection reports, symptom logs, and recommendation records!
+    </div>
+
+    <form method="post" style="display: flex; justify-content: flex-end; gap: 1rem;">
+      {% csrf_token %}
+      <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-danger">Confirm & Delete Asset</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

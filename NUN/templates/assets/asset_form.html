@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - Historic Asset Condition Analysis{% endblock %}
+
+{% block content %}
+<div style="max-width: 750px; margin: 1rem auto;">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ title }}</h2>
+      <a href="{% if asset %}{% url 'asset_detail' asset.pk %}{% else %}{% url 'asset_list' %}{% endif %}" class="btn btn-secondary btn-sm">Cancel</a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Asset Name *</label>
+          {{ form.name }}
+          {% if form.name.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.name.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Asset Classification Type *</label>
+          {{ form.asset_type }}
+          {% if form.asset_type.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.asset_type.errors }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Location / Coordinates *</label>
+          {{ form.location }}
+          {% if form.location.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.location.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Historical Period / Construction Era *</label>
+          {{ form.historical_period }}
+          {% if form.historical_period.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.historical_period.errors }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Detailed Description & Architectural Background *</label>
+        {{ form.description }}
+        {% if form.description.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.description.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Reference Image (Optional)</label>
+        {{ form.reference_image }}
+        {% if form.reference_image.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.reference_image.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Additional Notes & Conservation History</label>
+        {{ form.additional_notes }}
+        {% if form.additional_notes.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.additional_notes.errors }}</div>{% endif %}
+      </div>
+
+      <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1.5rem;">
+        <a href="{% if asset %}{% url 'asset_detail' asset.pk %}{% else %}{% url 'asset_list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save Historic Asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
