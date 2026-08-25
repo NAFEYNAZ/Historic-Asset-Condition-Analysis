@@ -1,5 +1,11 @@
 from django.contrib import admin
-from .models import HistoricAsset, Inspection, InspectionSymptom, InspectionRecommendation
+from .models import HistoricAsset, Inspection, InspectionEvidence, InspectionSymptom, InspectionRecommendation
+
+
+class InspectionEvidenceInline(admin.TabularInline):
+    model = InspectionEvidence
+    extra = 0
+    fields = ('image', 'area_component', 'observation', 'captured_at')
 
 
 class InspectionSymptomInline(admin.TabularInline):
@@ -24,7 +30,14 @@ class InspectionAdmin(admin.ModelAdmin):
     list_display = ('asset', 'inspector', 'inspection_date', 'overall_condition_score', 'condition_category')
     list_filter = ('condition_category', 'inspection_date', 'inspector')
     search_fields = ('asset__name', 'observations', 'additional_notes')
-    inlines = [InspectionSymptomInline, InspectionRecommendationInline]
+    inlines = [InspectionEvidenceInline, InspectionSymptomInline, InspectionRecommendationInline]
+
+
+@admin.register(InspectionEvidence)
+class InspectionEvidenceAdmin(admin.ModelAdmin):
+    list_display = ('inspection', 'area_component', 'captured_at', 'created_at')
+    list_filter = ('captured_at',)
+    search_fields = ('area_component', 'observation', 'inspection__asset__name')
 
 
 @admin.register(InspectionSymptom)

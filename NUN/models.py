@@ -63,7 +63,7 @@ class Inspection(models.Model):
     asset = models.ForeignKey(HistoricAsset, on_delete=models.CASCADE, related_name='inspections')
     inspector = models.ForeignKey(User, on_delete=models.CASCADE, related_name='inspections')
     inspection_date = models.DateTimeField(default=timezone.now)
-    image = models.ImageField(upload_to='inspection_images/')
+    image = models.ImageField(upload_to='inspection_images/', null=True, blank=True)
     observations = models.TextField(blank=True, default='')
     overall_condition_score = models.IntegerField(default=100)
     condition_category = models.CharField(max_length=50, choices=CONDITION_CATEGORY_CHOICES, default='Good')
@@ -81,6 +81,31 @@ class Inspection(models.Model):
         return self.asset.inspections.filter(
             inspection_date__lt=self.inspection_date
         ).order_by('-inspection_date', '-created_at').first() or self.asset.inspections.exclude(pk=self.pk).order_by('-inspection_date', '-created_at').first()
+
+    @property
+    def primary_evidence_image_url(self):
+        if self.image:
+            return self.image.url
+        first_ev = self.evidence_records.first()
+        if first_ev and first_ev.image:
+            return first_ev.image.url
+        return None
+
+
+class InspectionEvidence(models.Model):
+    inspection = models.ForeignKey(Inspection, on_delete=models.CASCADE, related_name='evidence_records')
+    image = models.ImageField(upload_to='inspection_evidence/')
+    area_component = models.CharField(max_length=150, blank=True, default='', help_text="e.g. North Wall, Dome Archway, West Pillar Base")
+    observation = models.TextField(blank=True, default='', help_text="Physical observations for this evidence photo")
+    captured_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"Evidence ({self.area_component or 'General'}) for {self.inspection.asset.name}"
+
 
 
 class InspectionSymptom(models.Model):

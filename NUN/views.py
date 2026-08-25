@@ -3,12 +3,17 @@ from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Avg, Q, Count
-from django.http import Http404
+from django.db.models import Q
 from django.utils import timezone
 
-from .models import HistoricAsset, Inspection, InspectionSymptom, InspectionRecommendation
-from .forms import UserRegistrationForm, AssetForm, InspectionForm, AssetSearchForm
+from .models import HistoricAsset, Inspection, InspectionEvidence, InspectionSymptom, InspectionRecommendation
+from .forms import (
+    UserRegistrationForm,
+    AssetForm,
+    InspectionForm,
+    InspectionEvidenceForm,
+    AssetSearchForm,
+)
 from .analysis import (
     SimulatedImageAnalyzer,
     ConditionScorer,
@@ -16,6 +21,10 @@ from .analysis import (
     InspectionComparator,
 )
 
+
+# ──────────────────────────────────────────────────────────────
+# Auth Views
+# ──────────────────────────────────────────────────────────────
 
 def register_view(request):
     if request.user.is_authenticated:
@@ -67,15 +76,18 @@ def logout_view(request):
     return redirect('login')
 
 
+# ──────────────────────────────────────────────────────────────
+# Dashboard View
+# ──────────────────────────────────────────────────────────────
+
 @login_required
 def dashboard_view(request):
     user_assets = HistoricAsset.objects.filter(owner=request.user)
     total_assets = user_assets.count()
-    
+
     inspections_qs = Inspection.objects.filter(asset__owner=request.user)
     total_inspections = inspections_qs.count()
 
-    # Asset condition distribution
     condition_counts = {
         'Critical': 0,
         'Poor': 0,
@@ -102,8 +114,7 @@ def dashboard_view(request):
         latest_insp = asset.latest_inspection
         if latest_insp:
             scores.append(latest_insp.overall_condition_score)
-            
-            # Check deterioration across latest 2 inspections
+
             all_insps = list(asset.inspections.order_by('-inspection_date', '-created_at')[:2])
             if len(all_insps) >= 2:
                 latest = all_insps[0]
@@ -118,7 +129,6 @@ def dashboard_view(request):
                     })
 
     avg_score = round(sum(scores) / len(scores), 1) if scores else None
-
     recently_inspected = inspections_qs.select_related('asset').order_by('-inspection_date', '-created_at')[:5]
 
     context = {
@@ -133,6 +143,10 @@ def dashboard_view(request):
     }
     return render(request, 'dashboard.html', context)
 
+
+# ──────────────────────────────────────────────────────────────
+# Historic Asset Views
+# ──────────────────────────────────────────────────────────────
 
 @login_required
 def asset_list(request):
@@ -156,7 +170,6 @@ def asset_list(request):
             assets = assets.filter(asset_type=asset_type)
 
         if condition:
-            # Filter assets by condition category of latest inspection
             filtered_pks = []
             for asset in assets:
                 if asset.current_condition_category == condition:
@@ -200,9 +213,18 @@ def asset_detail(request, pk):
         trend_labels.append(insp.inspection_date.strftime('%Y-%m-%d'))
         trend_scores.append(insp.overall_condition_score)
 
+    # Annotate each inspection with its evidence count for the timeline
+    inspections_with_evidence = []
+    for insp in inspections:
+        inspections_with_evidence.append({
+            'inspection': insp,
+            'evidence_count': insp.evidence_records.count(),
+        })
+
     return render(request, 'assets/asset_detail.html', {
         'asset': asset,
         'inspections': inspections,
+        'inspections_with_evidence': inspections_with_evidence,
         'latest_inspection': latest,
         'trend_labels': trend_labels,
         'trend_scores': trend_scores,
@@ -239,90 +261,165 @@ def asset_delete(request, pk):
     return render(request, 'assets/asset_confirm_delete.html', {'asset': asset})
 
 
+# ──────────────────────────────────────────────────────────────
+# Inspection Views
+# ──────────────────────────────────────────────────────────────
+
 @login_required
 def inspection_create(request, asset_pk):
+    """
+    Creates an Inspection record with one or more InspectionEvidence images.
+
+    Security:
+      - Asset ownership enforced via get_object_or_404 with owner=request.user.
+      - Inspector is bound to request.user server-side; the form cannot override this.
+      - Each evidence image is validated server-side (format + 5 MB size) via Pillow.
+
+    POST data:
+      - Inspection metadata fields (inspection_date, observations, additional_notes)
+      - Multiple evidence images submitted as files named 'evidence_image_N'
+        with corresponding 'evidence_area_N', 'evidence_observation_N', 'evidence_captured_at_N'
+    """
     asset = get_object_or_404(HistoricAsset, pk=asset_pk, owner=request.user)
 
     if request.method == 'POST':
-        form = InspectionForm(request.POST, request.FILES)
-        if form.is_valid():
-            inspection = form.save(commit=False)
+        inspection_form = InspectionForm(request.POST)
+
+        # Collect all evidence entries from POST data
+        evidence_forms = []
+        i = 0
+        while f'evidence_image_{i}' in request.FILES:
+            ef = InspectionEvidenceForm(
+                data={
+                    'area_component': request.POST.get(f'evidence_area_{i}', ''),
+                    'observation': request.POST.get(f'evidence_observation_{i}', ''),
+                    'captured_at': request.POST.get(f'evidence_captured_at_{i}', ''),
+                },
+                files={'image': request.FILES[f'evidence_image_{i}']},
+                # No prefix: we manually extract fields from POST by index, so Django
+                # must NOT rewrite the files key from 'image' to '{i}-image'.
+            )
+            evidence_forms.append(ef)
+            i += 1
+
+        inspection_form_valid = inspection_form.is_valid()
+        evidence_forms_valid = all(ef.is_valid() for ef in evidence_forms)
+
+        if inspection_form_valid and evidence_forms_valid:
+            # Save the Inspection record — bind inspector and asset server-side
+            inspection = inspection_form.save(commit=False)
             inspection.asset = asset
             inspection.inspector = request.user
-            inspection.save()  # Saves image file to disk
+            inspection.save()
 
-            # Validate uploaded file type
-            allowed_extensions = ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tiff']
-            ext = inspection.image.name.lower()
-            if not any(ext.endswith(e) for e in allowed_extensions):
-                inspection.delete()
-                messages.error(request, "Unsupported image format. Please upload JPG, PNG, or WEBP.")
-                return render(request, 'inspections/inspection_form.html', {'form': form, 'asset': asset})
+            # Save each validated evidence record
+            for ef in evidence_forms:
+                ev_image = ef.cleaned_data['image']
+                area = ef.cleaned_data.get('area_component', '')
+                obs = ef.cleaned_data.get('observation', '')
+                cap = ef.cleaned_data.get('captured_at') or timezone.now()
 
-            # Execute Modular Analysis Pipeline
-            try:
-                analyzer = SimulatedImageAnalyzer()
-                detected_symptoms = analyzer.analyze_image(inspection.image.path, asset.asset_type)
+                InspectionEvidence.objects.create(
+                    inspection=inspection,
+                    image=ev_image,
+                    area_component=area,
+                    observation=obs,
+                    captured_at=cap,
+                )
 
-                scorer = ConditionScorer()
-                score, category = scorer.calculate_score(detected_symptoms)
-
-                inspection.overall_condition_score = score
-                inspection.condition_category = category
-                inspection.save()
-
-                # Save Detected Symptoms
-                symptom_objs = []
-                for sym_data in detected_symptoms:
-                    sym_obj = InspectionSymptom.objects.create(
-                        inspection=inspection,
-                        symptom_type=sym_data['symptom_type'],
-                        severity=sym_data['severity'],
-                        confidence_score=sym_data['confidence_score'],
-                        explanation=sym_data['explanation'],
-                        bounding_box=sym_data.get('bounding_box')
-                    )
-                    symptom_objs.append(sym_obj)
-
-                # Generate Recommendations
-                recommender = RecommendationEngine()
-                recs_data = recommender.generate_recommendations(detected_symptoms, score, asset.asset_type)
-
-                for rec in recs_data:
-                    # Find target symptom object if matched
-                    target_sym = None
-                    if rec['target_symptom_type']:
-                        for s in symptom_objs:
-                            if s.symptom_type == rec['target_symptom_type']:
-                                target_sym = s
-                                break
-
-                    InspectionRecommendation.objects.create(
-                        inspection=inspection,
-                        action_title=rec['action_title'],
-                        priority=rec['priority'],
-                        description=rec['description'],
-                        target_symptom=target_sym
+            # ── Simulated Analysis Pipeline (Phase 3 carry-over) ─────────────────
+            # NOTE: This uses the SimulatedImageAnalyzer which is explicitly labeled
+            # as a simulation. It will be replaced in Phase 10 (AI/CV). It requires
+            # at least one evidence image to operate; if none provided, score defaults.
+            primary_evidence = inspection.evidence_records.first()
+            if primary_evidence:
+                try:
+                    analyzer = SimulatedImageAnalyzer()
+                    detected_symptoms = analyzer.analyze_image(
+                        primary_evidence.image.path, asset.asset_type
                     )
 
-                messages.success(request, f"Inspection completed! Condition score: {score} ({category}).")
-                return redirect('inspection_detail', pk=inspection.pk)
+                    scorer = ConditionScorer()
+                    score, category = scorer.calculate_score(detected_symptoms)
 
-            except Exception as e:
-                inspection.delete()
-                messages.error(request, f"Error processing condition analysis: {str(e)}")
-                return render(request, 'inspections/inspection_form.html', {'form': form, 'asset': asset})
+                    inspection.overall_condition_score = score
+                    inspection.condition_category = category
+                    inspection.save()
+
+                    symptom_objs = []
+                    for sym_data in detected_symptoms:
+                        sym_obj = InspectionSymptom.objects.create(
+                            inspection=inspection,
+                            symptom_type=sym_data['symptom_type'],
+                            severity=sym_data['severity'],
+                            confidence_score=sym_data['confidence_score'],
+                            explanation=sym_data['explanation'],
+                            bounding_box=sym_data.get('bounding_box'),
+                        )
+                        symptom_objs.append(sym_obj)
+
+                    recommender = RecommendationEngine()
+                    recs_data = recommender.generate_recommendations(
+                        detected_symptoms, score, asset.asset_type
+                    )
+
+                    for rec in recs_data:
+                        target_sym = None
+                        if rec['target_symptom_type']:
+                            for s in symptom_objs:
+                                if s.symptom_type == rec['target_symptom_type']:
+                                    target_sym = s
+                                    break
+                        InspectionRecommendation.objects.create(
+                            inspection=inspection,
+                            action_title=rec['action_title'],
+                            priority=rec['priority'],
+                            description=rec['description'],
+                            target_symptom=target_sym,
+                        )
+
+                    messages.success(
+                        request,
+                        f"Inspection recorded with {len(evidence_forms)} evidence image(s). "
+                        f"Simulated condition score: {score} ({category})."
+                    )
+
+                except Exception as e:
+                    # Analysis failure is non-fatal: inspection + evidence are preserved
+                    messages.warning(
+                        request,
+                        f"Inspection and evidence saved. Simulated analysis could not run: {e}"
+                    )
+            else:
+                messages.success(
+                    request,
+                    "Inspection recorded. Add evidence images to enable condition analysis."
+                )
+
+            return redirect('inspection_detail', pk=inspection.pk)
+
         else:
-            messages.error(request, "Failed to initiate inspection. Please check uploaded image.")
-    else:
-        form = InspectionForm()
+            # Form validation failed — surface errors to the user
+            if not inspection_form_valid:
+                messages.error(request, "Please correct the inspection form errors below.")
+            if not evidence_forms_valid:
+                messages.error(request, "One or more evidence images failed validation. Check errors below.")
 
-    return render(request, 'inspections/inspection_form.html', {'form': form, 'asset': asset})
+    else:
+        inspection_form = InspectionForm(initial={'inspection_date': timezone.now().strftime('%Y-%m-%dT%H:%M')})
+        evidence_forms = []
+
+    return render(request, 'inspections/inspection_form.html', {
+        'inspection_form': inspection_form,
+        'evidence_forms': evidence_forms,
+        'asset': asset,
+    })
 
 
 @login_required
 def inspection_detail(request, pk):
     inspection = get_object_or_404(Inspection, pk=pk, asset__owner=request.user)
+    evidence_records = inspection.evidence_records.all()
     symptoms = inspection.symptoms.all()
     recommendations = inspection.recommendations.all()
     previous_inspection = inspection.previous_inspection
@@ -333,10 +430,11 @@ def inspection_detail(request, pk):
 
     return render(request, 'inspections/inspection_detail.html', {
         'inspection': inspection,
+        'evidence_records': evidence_records,
         'symptoms': symptoms,
         'recommendations': recommendations,
         'previous_inspection': previous_inspection,
-        'comparison': comparison_data
+        'comparison': comparison_data,
     })
 
 
@@ -357,5 +455,5 @@ def inspection_compare(request, pk1, pk2):
         'old_inspection': old_insp,
         'new_inspection': new_insp,
         'comparison': comparison,
-        'asset': old_insp.asset
+        'asset': old_insp.asset,
     })

@@ -1,61 +1,216 @@
 {% extends 'base.html' %}
 
-{% block title %}New Condition Inspection - {{ asset.name }}{% endblock %}
+{% block title %}New Inspection — {{ asset.name }}{% endblock %}
 
 {% block content %}
-<div style="max-width: 800px; margin: 1rem auto;">
-  <div class="card">
-    <div class="card-header">
-      <div>
-        <h2 class="card-title">🔍 Conduct Physical Condition Inspection</h2>
-        <span style="font-size: 0.9rem; color: var(--text-secondary);">Asset: <strong>{{ asset.name }}</strong> ({{ asset.location }})</span>
+<div style="max-width: 860px; margin: 1rem auto;">
+
+  <!-- Page Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">
+        Phase 4 — Evidence Collection
       </div>
-      <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary btn-sm">Cancel</a>
+      <h1 style="font-size: 1.6rem; font-weight: 800;">🔍 New Condition Inspection</h1>
+      <p style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.25rem;">
+        Asset: <strong>{{ asset.name }}</strong> &bull; {{ asset.location }}
+      </p>
+    </div>
+    <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary btn-sm">← Back to Asset</a>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" id="inspection-form">
+    {% csrf_token %}
+
+    <!-- ── Inspection Metadata Card ─────────────────────────────── -->
+    <div class="card" style="margin-bottom: 1.5rem;">
+      <div class="card-header">
+        <h2 class="card-title">📋 Inspection Details</h2>
+      </div>
+
+      {% if inspection_form.non_field_errors %}
+      <div style="color: var(--cat-critical); font-size: 0.85rem; margin-bottom: 1rem; padding: 0.75rem; background: rgba(239,68,68,0.08); border-radius: var(--radius-sm);">
+        {{ inspection_form.non_field_errors }}
+      </div>
+      {% endif %}
+
+      <div class="form-group">
+        <label class="form-label" for="{{ inspection_form.inspection_date.id_for_label }}">Inspection Date &amp; Time <span style="color:var(--cat-critical)">*</span></label>
+        {{ inspection_form.inspection_date }}
+        {% if inspection_form.inspection_date.errors %}
+        <div style="color: var(--cat-critical); font-size: 0.8rem; margin-top: 0.25rem;">{{ inspection_form.inspection_date.errors }}</div>
+        {% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ inspection_form.observations.id_for_label }}">On-Site Observations</label>
+        {{ inspection_form.observations }}
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">Document physical conditions, visible distress, environmental factors.</div>
+        {% if inspection_form.observations.errors %}
+        <div style="color: var(--cat-critical); font-size: 0.8rem; margin-top: 0.25rem;">{{ inspection_form.observations.errors }}</div>
+        {% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ inspection_form.additional_notes.id_for_label }}">Environmental &amp; Context Notes</label>
+        {{ inspection_form.additional_notes }}
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">Inspector credentials, weather conditions, equipment used.</div>
+        {% if inspection_form.additional_notes.errors %}
+        <div style="color: var(--cat-critical); font-size: 0.8rem; margin-top: 0.25rem;">{{ inspection_form.additional_notes.errors }}</div>
+        {% endif %}
+      </div>
     </div>
 
-    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
-      Upload a high-resolution inspection image of the target structure section. The automated condition analysis engine will detect physical deterioration symptoms, calculate the overall condition score, and generate preservation recommendations.
-    </p>
+    <!-- ── Evidence Images Card ──────────────────────────────────── -->
+    <div class="card" style="margin-bottom: 1.5rem;">
+      <div class="card-header" style="justify-content: space-between; align-items: center;">
+        <h2 class="card-title">📷 Evidence Images</h2>
+        <button type="button" id="add-evidence-btn" class="btn btn-secondary btn-sm" onclick="addEvidenceEntry()">
+          + Add Evidence Photo
+        </button>
+      </div>
 
-    <form method="post" enctype="multipart/form-data">
-      {% csrf_token %}
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+        Upload one or more photographs documenting the condition of the asset. Each photo should cover a specific structural area or component.
+        <br><strong>Accepted formats:</strong> JPEG, PNG, WebP, BMP, TIFF &nbsp;&bull;&nbsp; <strong>Max size:</strong> 5 MB per image.
+      </p>
 
-      <div class="form-group">
-        <label class="form-label">Upload Inspection Image *</label>
-        <div class="dropzone" onclick="document.getElementById('inspection-image-input').click();">
-          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📸</div>
-          <p style="font-weight: 600; color: var(--text-primary);">Click or drag & drop inspection photo here</p>
-          <p style="font-size: 0.8rem; color: var(--text-muted);">Supports high-resolution JPG, PNG, WEBP formats</p>
-          <div style="margin-top: 1rem;">
-            {{ form.image }}
+      <!-- Evidence entries container -->
+      <div id="evidence-container">
+        <!-- Initial evidence entry (required) -->
+        <div class="evidence-entry" id="evidence-entry-0" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1rem; background: var(--bg-surface-elevated);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">📸 Evidence Photo 1</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Image File <span style="color:var(--cat-critical)">*</span></label>
+            <input type="file" name="evidence_image_0" accept="image/jpeg,image/png,image/webp,image/bmp,image/tiff"
+                   class="evidence-file-input" data-preview="preview-0" required
+                   style="display:block; margin-bottom: 0.5rem;">
+            <div id="preview-0" style="display:none; margin-top: 0.5rem;">
+              <img src="#" alt="Preview" style="max-height: 180px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Structural Area / Component</label>
+            <input type="text" name="evidence_area_0" class="form-control"
+                   placeholder="e.g. North Wall, Dome Base, East Pillar...">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Observation for this Photo</label>
+            <textarea name="evidence_observation_0" class="form-control" rows="2"
+                      placeholder="Describe what this photo documents..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Photo Capture Time (optional)</label>
+            <input type="datetime-local" name="evidence_captured_at_0" class="form-control">
           </div>
         </div>
-        {% if form.image.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem; margin-top: 0.25rem;">{{ form.image.errors }}</div>{% endif %}
       </div>
 
-      <!-- Preview Image Container -->
-      <div id="image-preview-container" style="display: none; margin-bottom: 1.5rem; text-align: center;">
-        <label class="form-label">Image Selected for Condition Analysis:</label>
-        <img id="image-preview" src="#" alt="Inspection Preview" style="max-height: 280px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+      <div id="no-evidence-warning" style="display: none; color: var(--cat-critical); font-size: 0.85rem; margin-top: 0.5rem;">
+        ⚠ Please add at least one evidence photo for the inspection.
       </div>
+    </div>
 
-      <div class="form-group">
-        <label class="form-label">Inspector On-Site Observations</label>
-        {{ form.observations }}
-        {% if form.observations.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.observations.errors }}</div>{% endif %}
-      </div>
+    <!-- ── Submit ─────────────────────────────────────────────────── -->
+    <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1.5rem;">
+      <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.75rem;">
+        💾 Save Inspection &amp; Evidence
+      </button>
+    </div>
 
-      <div class="form-group">
-        <label class="form-label">Environmental & Context Notes</label>
-        {{ form.additional_notes }}
-        {% if form.additional_notes.errors %}<div style="color: var(--cat-critical); font-size: 0.8rem;">{{ form.additional_notes.errors }}</div>{% endif %}
-      </div>
-
-      <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1.5rem;">
-        <a href="{% url 'asset_detail' asset.pk %}" class="btn btn-secondary">Cancel</a>
-        <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.5rem;">⚡ Run Condition Analysis & Generate Report</button>
-      </div>
-    </form>
-  </div>
+  </form>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let evidenceCount = 1;
+
+  // Image file → preview
+  document.addEventListener('change', function(e) {
+    if (!e.target.classList.contains('evidence-file-input')) return;
+    const previewId = e.target.getAttribute('data-preview');
+    const previewDiv = document.getElementById(previewId);
+    const file = e.target.files[0];
+    if (file && previewDiv) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        previewDiv.style.display = 'block';
+        previewDiv.querySelector('img').src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+
+  function addEvidenceEntry() {
+    const idx = evidenceCount;
+    const container = document.getElementById('evidence-container');
+
+    const entry = document.createElement('div');
+    entry.className = 'evidence-entry';
+    entry.id = `evidence-entry-${idx}`;
+    entry.style.cssText = 'border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1rem; background: var(--bg-surface-elevated);';
+
+    entry.innerHTML = `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">📸 Evidence Photo ${idx + 1}</span>
+        <button type="button" onclick="removeEvidenceEntry(${idx})" class="btn btn-secondary btn-sm"
+                style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">✕ Remove</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Image File <span style="color:var(--cat-critical)">*</span></label>
+        <input type="file" name="evidence_image_${idx}" accept="image/jpeg,image/png,image/webp,image/bmp,image/tiff"
+               class="evidence-file-input" data-preview="preview-${idx}"
+               style="display:block; margin-bottom: 0.5rem;">
+        <div id="preview-${idx}" style="display:none; margin-top: 0.5rem;">
+          <img src="#" alt="Preview" style="max-height: 180px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Structural Area / Component</label>
+        <input type="text" name="evidence_area_${idx}" class="form-control"
+               placeholder="e.g. South Facade, Roof Cornice, Window Frame...">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Observation for this Photo</label>
+        <textarea name="evidence_observation_${idx}" class="form-control" rows="2"
+                  placeholder="Describe what this photo documents..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Photo Capture Time (optional)</label>
+        <input type="datetime-local" name="evidence_captured_at_${idx}" class="form-control">
+      </div>
+    `;
+
+    container.appendChild(entry);
+    evidenceCount++;
+  }
+
+  function removeEvidenceEntry(idx) {
+    const entry = document.getElementById(`evidence-entry-${idx}`);
+    if (entry) entry.remove();
+  }
+
+  // Validate at least one evidence file is selected before submit
+  document.getElementById('inspection-form').addEventListener('submit', function(e) {
+    const files = document.querySelectorAll('.evidence-file-input');
+    let hasFile = false;
+    files.forEach(f => { if (f.files && f.files.length > 0) hasFile = true; });
+    if (!hasFile) {
+      e.preventDefault();
+      document.getElementById('no-evidence-warning').style.display = 'block';
+    }
+  });
+</script>
 {% endblock %}

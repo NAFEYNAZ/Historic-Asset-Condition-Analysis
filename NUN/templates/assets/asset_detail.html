@@ -87,11 +87,11 @@
 <!-- Inspection History Registry -->
 <div class="card" style="margin-bottom: 2rem;">
   <div class="card-header">
-    <h3 class="card-title">Inspection Records & Timeline History ({{ inspections.count }})</h3>
+    <h3 class="card-title">Inspection Records &amp; Timeline History ({{ inspections.count }})</h3>
     <a href="{% url 'inspection_create' asset.pk %}" class="btn btn-primary btn-sm">+ Conduct Inspection</a>
   </div>
 
-  {% if inspections %}
+  {% if inspections_with_evidence %}
   <div class="table-container">
     <table class="table">
       <thead>
@@ -100,25 +100,33 @@
           <th>Inspector</th>
           <th>Condition Score</th>
           <th>Category</th>
-          <th>Symptoms Detected</th>
+          <th>Evidence Photos</th>
+          <th>Symptoms</th>
           <th>Recommendations</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
-        {% for insp in inspections %}
+        {% for row in inspections_with_evidence %}
         <tr>
           <td>
-            <strong>{{ insp.inspection_date|date:"Y-m-d" }}</strong>
-            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ insp.inspection_date|date:"H:i" }}</div>
+            <strong>{{ row.inspection.inspection_date|date:"Y-m-d" }}</strong>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ row.inspection.inspection_date|date:"H:i" }}</div>
           </td>
-          <td>{{ insp.inspector.username }}</td>
-          <td><span style="font-weight: 800; font-size: 1.1rem;">{{ insp.overall_condition_score }}</span> / 100</td>
-          <td><span class="badge badge-{{ insp.condition_category|lower }}">{{ insp.condition_category }}</span></td>
-          <td>{{ insp.symptoms.count }} symptoms</td>
-          <td>{{ insp.recommendations.count }} actions</td>
+          <td>{{ row.inspection.inspector.username }}</td>
+          <td><span style="font-weight: 800; font-size: 1.1rem;">{{ row.inspection.overall_condition_score }}</span> / 100</td>
+          <td><span class="badge badge-{{ row.inspection.condition_category|lower }}">{{ row.inspection.condition_category }}</span></td>
           <td>
-            <a href="{% url 'inspection_detail' insp.pk %}" class="btn btn-secondary btn-sm">Report &rarr;</a>
+            {% if row.evidence_count > 0 %}
+            <span style="font-weight: 600;">{{ row.evidence_count }} 📷</span>
+            {% else %}
+            <span style="color: var(--text-muted); font-size: 0.82rem;">None</span>
+            {% endif %}
+          </td>
+          <td>{{ row.inspection.symptoms.count }} symptoms</td>
+          <td>{{ row.inspection.recommendations.count }} actions</td>
+          <td>
+            <a href="{% url 'inspection_detail' row.inspection.pk %}" class="btn btn-secondary btn-sm">Report →</a>
           </td>
         </tr>
         {% endfor %}
@@ -126,9 +134,15 @@
     </table>
   </div>
   {% else %}
-  <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 2rem;">No inspections recorded for this asset.</p>
+  <div style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted);">
+    <div style="font-size: 3rem; margin-bottom: 0.75rem;">🔍</div>
+    <p style="font-size: 1rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem;">No Inspections Recorded</p>
+    <p style="font-size: 0.88rem; margin-bottom: 1rem;">This asset has not been inspected yet. Start the first inspection to establish a condition baseline.</p>
+    <a href="{% url 'inspection_create' asset.pk %}" class="btn btn-primary btn-sm">🔍 Conduct First Inspection</a>
+  </div>
   {% endif %}
 </div>
+
 
 <!-- Inspection Comparison Utility -->
 {% if inspections.count >= 2 %}

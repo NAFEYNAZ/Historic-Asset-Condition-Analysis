@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
 
-{% block title %}Inspection Report - {{ inspection.asset.name }} ({{ inspection.inspection_date|date:"Y-m-d" }}){% endblock %}
+{% block title %}Inspection Report — {{ inspection.asset.name }} ({{ inspection.inspection_date|date:"Y-m-d" }}){% endblock %}
 
 {% block content %}
-<!-- Top Header Bar -->
+<!-- ── Top Header Bar ─────────────────────────────────────────── -->
 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
   <div>
     <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">
@@ -13,36 +13,38 @@
       <a href="{% url 'asset_detail' inspection.asset.pk %}" style="color: var(--text-primary);">{{ inspection.asset.name }}</a>
     </h1>
     <p style="color: var(--text-secondary); font-size: 0.9rem;">
-      📅 Inspection Date: <strong>{{ inspection.inspection_date|date:"Y-m-d H:i" }}</strong> &bull; 👤 Inspector: <strong>{{ inspection.inspector.username }}</strong>
+      📅 Inspection Date: <strong>{{ inspection.inspection_date|date:"Y-m-d H:i" }}</strong>
+      &bull; 👤 Inspector: <strong>{{ inspection.inspector.username }}</strong>
+      &bull; 📷 Evidence Images: <strong>{{ evidence_records.count }}</strong>
     </p>
   </div>
 
   <div style="display: flex; gap: 0.75rem;">
     {% if previous_inspection %}
-    <a href="{% url 'inspection_compare' previous_inspection.pk inspection.pk %}" class="btn btn-primary">🔄 Compare with Previous Inspection</a>
+    <a href="{% url 'inspection_compare' previous_inspection.pk inspection.pk %}" class="btn btn-primary">🔄 Compare with Previous</a>
     {% endif %}
-    <a href="{% url 'asset_detail' inspection.asset.pk %}" class="btn btn-secondary">&larr; Back to Asset</a>
+    <a href="{% url 'asset_detail' inspection.asset.pk %}" class="btn btn-secondary">← Back to Asset</a>
   </div>
 </div>
 
-<!-- Historical Comparison Alert Banner -->
+<!-- ── Historical Comparison Banner ──────────────────────────── -->
 {% if comparison %}
-<div class="card {% if comparison.is_deterioration %}border-cat-poor{% else %}border-cat-excellent{% endif %}" style="background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(51, 65, 85, 0.9)); margin-bottom: 1.5rem;">
+<div class="card {% if comparison.is_deterioration %}border-cat-poor{% else %}border-cat-excellent{% endif %}"
+     style="background: linear-gradient(145deg, rgba(30,41,59,0.9), rgba(51,65,85,0.9)); margin-bottom: 1.5rem;">
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <h3 class="{% if comparison.is_deterioration %}text-cat-poor{% else %}text-cat-excellent{% endif %}" style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem;">
+      <h3 class="{% if comparison.is_deterioration %}text-cat-poor{% else %}text-cat-excellent{% endif %}"
+          style="font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem;">
         {% if comparison.is_deterioration %}⚠️ Historical Condition Deterioration Detected{% else %}📈 Historical Condition Comparison{% endif %}
       </h3>
-      <p style="font-size: 0.9rem; color: var(--text-secondary);">
-        {{ comparison.summary }}
-      </p>
+      <p style="font-size: 0.9rem; color: var(--text-secondary);">{{ comparison.summary }}</p>
     </div>
-    <a href="{% url 'inspection_compare' previous_inspection.pk inspection.pk %}" class="btn btn-secondary btn-sm">Full Compare &rarr;</a>
+    <a href="{% url 'inspection_compare' previous_inspection.pk inspection.pk %}" class="btn btn-secondary btn-sm">Full Compare →</a>
   </div>
 </div>
 {% endif %}
 
-<!-- Score Overview Banner -->
+<!-- ── Score Overview ─────────────────────────────────────────── -->
 <div class="card" style="margin-bottom: 1.5rem;">
   <div class="grid-3" style="align-items: center;">
     <div style="display: flex; align-items: center; gap: 1.25rem;">
@@ -60,61 +62,118 @@
     </div>
 
     <div style="grid-column: span 2; background: var(--bg-surface-elevated); padding: 1rem 1.25rem; border-radius: var(--radius-md);">
-      <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.4rem;">Scoring Factors & Diagnosis Summary</h4>
+      <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.4rem;">Scoring Factors &amp; Diagnosis Summary</h4>
       <p style="font-size: 0.9rem; color: var(--text-secondary);">
-        Analysis identified <strong>{{ symptoms.count }} deterioration symptoms</strong> requiring conservation attention.
-        Overall score derived from symptom severity weights (Critical: -25, High: -15, Moderate: -8, Low: -3).
+        Analysis identified <strong>{{ symptoms.count }} deterioration symptom{{ symptoms.count|pluralize }}</strong> requiring conservation attention.
+        Overall score derived from symptom severity weights (Critical: −25, High: −15, Moderate: −8, Low: −3).
       </p>
     </div>
   </div>
 </div>
 
-<!-- Image Analysis & Symptoms Breakdown Grid -->
-<div class="grid-2" style="margin-bottom: 1.5rem;">
-  <!-- Uploaded Inspection Photo with Bounding Overlay -->
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">📷 Inspection Photo & Region Analysis</h3>
-    </div>
-    <div style="position: relative; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-      <img src="{{ inspection.image.url }}" alt="Inspection Photo" style="width: 100%; height: auto; display: block;">
-      
-      <!-- Bounding Box Overlays -->
-      {% for sym in symptoms %}
-      {% if sym.bounding_box %}
-      <div class="symptom-box box-border-{{ sym.severity }}" data-x="{{ sym.bounding_box.x }}" data-y="{{ sym.bounding_box.y }}" data-w="{{ sym.bounding_box.width }}" data-h="{{ sym.bounding_box.height }}" style="position: absolute; background: rgba(0,0,0,0.15); pointer-events: none; border-radius: 4px;">
-        <span style="position: absolute; top: -20px; left: 0; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 3px; white-space: nowrap;">
-          {{ sym.get_symptom_type_display }} ({{ sym.severity }})
-        </span>
-      </div>
-      {% endif %}
-      {% endfor %}
-    </div>
-  </div>
-
-  <!-- Inspector Observations -->
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">📝 Field Observations & Context</h3>
-    </div>
-    <div style="margin-bottom: 1.25rem;">
-      <h4 style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">On-Site Observations</h4>
-      <p style="font-size: 0.95rem; color: var(--text-secondary); white-space: pre-line;">{% if inspection.observations %}{{ inspection.observations }}{% else %}No specific inspector observations noted.{% endif %}</p>
-    </div>
-
-    {% if inspection.additional_notes %}
-    <div>
-      <h4 style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">Environmental & Equipment Notes</h4>
-      <p style="font-size: 0.9rem; color: var(--text-secondary); white-space: pre-line;">{{ inspection.additional_notes }}</p>
-    </div>
-    {% endif %}
-  </div>
-</div>
-
-<!-- Detected Symptoms Detailed Table -->
+<!-- ── Evidence Gallery ───────────────────────────────────────── -->
 <div class="card" style="margin-bottom: 1.5rem;">
   <div class="card-header">
-    <h3 class="card-title">Detected Deterioration Symptoms ({{ symptoms.count }})</h3>
+    <h2 class="card-title">📷 Evidence Record Gallery ({{ evidence_records.count }})</h2>
+  </div>
+
+  {% if evidence_records %}
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem;">
+    {% for ev in evidence_records %}
+    <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface-elevated);">
+      <!-- Image -->
+      <div style="position: relative; cursor: zoom-in;" onclick="openLightbox('{{ ev.image.url }}', '{{ ev.area_component|default:'Evidence'|escapejs }}')">
+        <img src="{{ ev.image.url }}" alt="Evidence: {{ ev.area_component|default:'Evidence photo' }}"
+             style="width: 100%; height: 180px; object-fit: cover; display: block;">
+        <div style="position: absolute; inset: 0; background: rgba(0,0,0,0); transition: background 0.2s;"
+             onmouseover="this.style.background='rgba(0,0,0,0.3)'"
+             onmouseout="this.style.background='rgba(0,0,0,0)'">
+          <span style="position: absolute; bottom: 8px; right: 8px; font-size: 1.1rem; opacity: 0.8;">🔍</span>
+        </div>
+      </div>
+
+      <!-- Metadata -->
+      <div style="padding: 0.9rem;">
+        {% if ev.area_component %}
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem; text-transform: uppercase; letter-spacing: 0.04em;">
+          📍 {{ ev.area_component }}
+        </div>
+        {% endif %}
+
+        {% if ev.observation %}
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; white-space: pre-line;">{{ ev.observation }}</p>
+        {% else %}
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.5rem; font-style: italic;">No specific observation recorded.</p>
+        {% endif %}
+
+        <div style="font-size: 0.75rem; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 0.4rem; margin-top: 0.4rem;">
+          🕐 Captured: {{ ev.captured_at|date:"Y-m-d H:i" }}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <!-- Empty State -->
+  <div style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted);">
+    <div style="font-size: 3rem; margin-bottom: 0.75rem;">📷</div>
+    <p style="font-size: 1rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem;">No Evidence Images Recorded</p>
+    <p style="font-size: 0.88rem;">This inspection was saved without evidence photos. Evidence images can be added by creating a new inspection.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Field Observations ────────────────────────────────────── -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <h3 class="card-title">📝 Field Observations &amp; Context</h3>
+  </div>
+
+  <div style="margin-bottom: 1.25rem;">
+    <h4 style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">On-Site Observations</h4>
+    <p style="font-size: 0.95rem; color: var(--text-secondary); white-space: pre-line;">
+      {% if inspection.observations %}{{ inspection.observations }}{% else %}<span style="font-style: italic;">No specific inspector observations noted.</span>{% endif %}
+    </p>
+  </div>
+
+  {% if inspection.additional_notes %}
+  <div>
+    <h4 style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">Environmental &amp; Equipment Notes</h4>
+    <p style="font-size: 0.9rem; color: var(--text-secondary); white-space: pre-line;">{{ inspection.additional_notes }}</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Inspection Photo & Bounding Box Analysis (legacy single image) ── -->
+{% if inspection.image %}
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <h3 class="card-title">📷 Primary Inspection Photo &amp; Region Analysis</h3>
+  </div>
+  <div style="position: relative; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+    <img src="{{ inspection.image.url }}" alt="Inspection Photo" style="width: 100%; height: auto; display: block;">
+
+    {% for sym in symptoms %}
+    {% if sym.bounding_box %}
+    <div class="symptom-box box-border-{{ sym.severity }}"
+         data-x="{{ sym.bounding_box.x }}" data-y="{{ sym.bounding_box.y }}"
+         data-w="{{ sym.bounding_box.width }}" data-h="{{ sym.bounding_box.height }}"
+         style="position: absolute; background: rgba(0,0,0,0.15); pointer-events: none; border-radius: 4px;">
+      <span style="position: absolute; top: -20px; left: 0; background: rgba(15,23,42,0.85); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 3px; white-space: nowrap;">
+        {{ sym.get_symptom_type_display }} ({{ sym.severity }})
+      </span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Detected Symptoms ──────────────────────────────────────── -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <h3 class="card-title">🔬 Detected Deterioration Symptoms ({{ symptoms.count }})</h3>
   </div>
 
   {% if symptoms %}
@@ -125,7 +184,7 @@
           <th>Symptom Type</th>
           <th>Severity</th>
           <th>Confidence</th>
-          <th>Physical Diagnosis & Impact Explanation</th>
+          <th>Physical Diagnosis &amp; Impact</th>
         </tr>
       </thead>
       <tbody>
@@ -141,14 +200,14 @@
     </table>
   </div>
   {% else %}
-  <p style="color: var(--text-muted); padding: 1.5rem; text-align: center;">No physical deterioration symptoms detected. Structure is in optimal condition.</p>
+  <p style="color: var(--text-muted); padding: 1.5rem; text-align: center;">No deterioration symptoms detected. Structure appears to be in optimal condition.</p>
   {% endif %}
 </div>
 
-<!-- Recommended Conservation Actions -->
+<!-- ── Recommendations ────────────────────────────────────────── -->
 <div class="card">
   <div class="card-header">
-    <h3 class="card-title">🛠️ Preservation & Conservation Recommendations ({{ recommendations.count }})</h3>
+    <h3 class="card-title">🛠️ Preservation &amp; Conservation Recommendations ({{ recommendations.count }})</h3>
   </div>
 
   {% if recommendations %}
@@ -174,13 +233,23 @@
   <p style="color: var(--text-muted); padding: 1.5rem; text-align: center;">No immediate conservation actions required.</p>
   {% endif %}
 </div>
+
+<!-- ── Lightbox Modal ─────────────────────────────────────────── -->
+<div id="lightbox-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center;"
+     onclick="closeLightbox()">
+  <div style="max-width: 90vw; max-height: 90vh; position: relative;" onclick="event.stopPropagation()">
+    <button onclick="closeLightbox()" style="position:absolute; top:-2rem; right:0; background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">✕</button>
+    <img id="lightbox-img" src="#" alt="" style="max-width:100%; max-height:85vh; border-radius: var(--radius-md);">
+    <div id="lightbox-caption" style="text-align:center; color:white; margin-top:0.5rem; font-size:0.9rem;"></div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+  // Bounding box overlay positioning
   document.addEventListener('DOMContentLoaded', () => {
-    const boxes = document.querySelectorAll('.symptom-box');
-    boxes.forEach(box => {
+    document.querySelectorAll('.symptom-box').forEach(box => {
       const x = box.getAttribute('data-x');
       const y = box.getAttribute('data-y');
       const w = box.getAttribute('data-w');
@@ -192,6 +261,22 @@
         box.style.height = h + '%';
       }
     });
+  });
+
+  // Lightbox
+  function openLightbox(src, caption) {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox-caption').textContent = caption;
+    const modal = document.getElementById('lightbox-modal');
+    modal.style.display = 'flex';
+  }
+
+  function closeLightbox() {
+    document.getElementById('lightbox-modal').style.display = 'none';
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeLightbox();
   });
 </script>
 {% endblock %}
